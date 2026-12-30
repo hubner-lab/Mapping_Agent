@@ -4,7 +4,7 @@ fastp · bwa-mem2 · GATK 4.7 · bcftools, with an optional Claude agent that ru
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/metro-dark.svg">
-  <img alt="Metro map of the pipeline: FASTQ and FASTA to GVCFs for every sample, then a joint call, quality control and the final VCF" src="docs/img/metro-light.svg">
+  <img alt="Metro map of the pipeline: FASTQ and FASTA to GVCFs for every sample, then a joint call, quality control (filtering) and the final VCF" src="docs/img/metro-light.svg">
 </picture>
 
 - **One command, `mapa`.** Every white stop on the map is `mapa run STEP`; `mapa auto` rides the whole line.
