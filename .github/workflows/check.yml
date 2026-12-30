@@ -12,7 +12,9 @@ jobs:
         run: shellcheck -S error mapa $(find pipeline tests -name '*.sh')
       - name: Python files
         run: python3 -m compileall -q pipeline tests docs .claude/hooks
-      - name: Guard hook
-        run: python3 tests/test_guard.py /dev/shm/guard
+      - name: Guard hook   # repo and test project both off the system disk, as on a server
+          run: |
+            cp -r . /dev/shm/repo
+            python3 /dev/shm/repo/tests/test_guard.py /dev/shm/guard
       - name: Metro map is up to date
         run: python3 docs/make_metro.py --check
