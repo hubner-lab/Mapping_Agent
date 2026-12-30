@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+# mapa - MApping Agent: raw reads + reference -> filtered population VCF, with GATK in Docker.
+# "mapa help" lists the commands. Works with or without Claude.
+set -euo pipefail
+SELF=$0; while [[ -L $SELF ]]; do l=$(readlink "$SELF"); [[ $l == /* ]] && SELF=$l || SELF=$(dirname "$SELF")/$l; done
+MAPA_HOME=$(cd "$(dirname "$SELF")" && pwd -P); export MAPA_HOME PYTHONDONTWRITEBYTECODE=1
+PIPE="$MAPA_HOME/pipeline"; ACTIVE="$MAPA_HOME/.active_project"
+STEPS="index fetch ranges trim align persample hc reblock import genotype sampleqc sitestats filter finalqc"
+JOINT=" import genotype sampleqc sitestats filter finalqc "
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+usage() { cat <<'H'
+
+    A--T   mapa: raw reads + reference -> population VCF
+   G----C  one project folder, every step checked, nothing on /
+    T--A
+
+  Start      mapa init DIR              new project folder (then edit DIR/project.env)
+             mapa use DIR               switch to a project
+             mapa setup-env             install the host tools into envs/tools (conda, off /)
+             mapa images                which Docker images are missing, and how to get them
+             mapa preflight             check disk, docker, storage type, tools, inputs
+             mapa selftest DIR          a toy species through every step, compared with the truth
+  Reads      mapa reads [--propose]     find the FASTQ pairs (or suggest a sample list)
+  Plan       mapa plan [--write]        chunk size and jobs for this genome, CPU and RAM
+  Run        mapa run STEP              start a step in the background
+               --pilot                  only the hardest job, with its memory and time
+               --fg                     in the foreground
+               --dry-run                only list the jobs
+               --callset NAME           for the joint steps
+               --set KEY=VALUE          change a setting for this run
+             mapa auto [--callset NAME] all steps; stops where a person must decide
+             mapa check STEP            verify all outputs of a step
+             mapa jobs STEP N           change the number of parallel jobs while it runs
+             mapa stop STEP             stop a step and its containers
+  Joint      mapa callset NAME LIST     define the samples of one joint call
+             mapa plot --callset NAME [--set QD_MIN=20 ..] [--set EVERY_NTH=1]
+             mapa thresholds --callset NAME QD_MIN=20 MQ_MIN=50 ..
+  Look       mapa status [--brief]      the board
+             mapa log STEP              the end of the step's log and its failures
+
+  Steps: index, ranges, trim, align (or persample), hc, reblock,
+         import, genotype, sampleqc, sitestats, filter, finalqc
+  Extra: public reads from SRA, only if you need them: .claude/skills/Reads_QC/public-data.md
+H
+}
+
+find_project() {
+    local d
+    if [[ -n ${MAPA_PROJECT:-} ]]; then d=$MAPA_PROJECT
+    else
+        d=$PWD
+        while [[ $d != / && ! -f $d/project.env ]]; do d=$(dirname "$d"); done
+        [[ -f $d/project.env ]] || { [[ -s $ACTIVE ]] && d=$(cat "$ACTIVE") || die "no project here. New one: mapa init DIR. Existing one: mapa use DIR"; }
+    fi
+    [[ -f $d/project.env ]] || die "$d has no project.env"
+    MAPA_PROJECT=$(cd "$d" && pwd -P); export MAPA_PROJECT
+}
+opts() {   # common options -> CALLSET, MAPA_SET, PILOT, FG, DRY, REST
+    PILOT=no; FG=no; DRY=no; REST=()
+    while (( $# )); do
+        case "$1" in
+            --callset) [[ $# -ge 2 ]] || die "--callset needs a name"; export CALLSET=$2; shift 2 ;;
+            --set)     [[ ${2:-} == [A-Z]*=* ]] || die "--set needs KEY=VALUE"; export MAPA_SET="${MAPA_SET:-} $2"; shift 2 ;;
+            --pilot)   PILOT=yes; shift ;;
+            --fg)      FG=yes; shift ;;
+            --dry-run) DRY=yes; shift ;;
+            *)         REST+=("$1"); shift ;;
+        esac
+    done
+}
+only_callset() {   # joint steps: use the only call set when there is exactly one
+    local n=0 d last=
+    [[ -z ${CALLSET:-} ]] || return 0
+    for d in "$MAPA_PROJECT"/joint/*/; do [[ -s ${d}samples.txt ]] && { n=$((n + 1)); last=$(basename "$d"); }; done
+    (( n == 1 )) || die "which joint call? add --callset NAME ($( ((n)) && ls "$MAPA_PROJECT/joint" | tr '\n' ' ' || echo 'none yet: mapa callset NAME SAMPLE_LIST'))"
+    export CALLSET=$last
+}
+step_ok() { [[ " $STEPS " == *" $1 "* ]] || die "unknown step '$1'. Steps: $STEPS"; [[ $JOINT != *" $1 "* ]] || only_callset; }
+sid()     { if [[ $JOINT == *" $1 "* ]]; then echo "$1@$CALLSET"; else echo "$1"; fi; }
+on_linux() { [[ $(uname -s) == Linux ]] || die "steps run on the Linux server, not on this computer. Here you can use: plan, status, help"; }
+detach()  {   # LOGFILE COMMAND...: its own session, so closing the terminal does not stop it
+    local out=$1; shift; mkdir -p "$(dirname "$out")"
+    setsid nohup "$@" > "$out" 2>&1 < /dev/null & echo $!
+}
+confirm_started() {   # PID LOGFILE STATEFILE: a launch that dies at once must not look like a running step
+    local i; for i in 1 2 3 4 5 6 7 8; do
+        sleep 0.5
+        if ! kill -0 "$1" 2>/dev/null; then
+            tail -n 15 "$2"
+            [[ ! -s ${3%.running}.failed ]] || { echo "It did NOT keep running. Log: $2"; exit 1; }
+            echo "Finished already. Log: $2"; return
+        fi
+        [[ ! -s $3 ]] || (( i < 6 )) || break
+    done
+    tail -n 5 "$2"; echo "Running in the background (pid $1). Watch: mapa status    Log: $2"
+}
+
+cmd=${1:-help}; shift || true
+case "$cmd" in
+help|-h|--help) usage ;;
+
+init)
+    [[ $# -ge 1 ]] || die "usage: mapa init DIR"
+    mkdir -p "$1"; d=$(cd "$1" && pwd -P)
+    [[ ! -e $d/project.env ]] || die "$d is already a project"
+    [[ $d != / && $d != "$HOME" ]] || die "not in $d: choose a folder on the data disk"
+    mkdir -p "$d"/{reference,logs,state,TEMP,joint}
+    sed "s/@NAME@/$(basename "$d" | tr -c 'A-Za-z0-9\n' '_')/" "$MAPA_HOME/config/project.env.template" > "$d/project.env"
+    echo "$d" > "$ACTIVE"
+    cat <<H
+Project $d
+  1. put the reference FASTA into $d/reference/
+  2. fill in $d/project.env   (REF, RAWDIR, PLOIDY, INBRED)
+  3. cd $d && $MAPA_HOME/mapa reads --propose > samples.txt
+  4. $MAPA_HOME/mapa preflight
+H
+    ;;
+use)
+    [[ $# -eq 1 && -f $1/project.env ]] || die "usage: mapa use DIR (a folder with project.env)"
+    (cd "$1" && pwd -P) > "$ACTIVE"; echo "active project: $(cat "$ACTIVE")" ;;
+
+setup-env)
+    on_linux
+    env=${TOOLS_ENV:-$MAPA_HOME/envs/tools}
+    [[ $(df -P / | awk 'NR==2{print $1}') != $(df -P "$MAPA_HOME" | awk 'NR==2{print $1}') || ${ALLOW_ROOT_DISK:-no} == yes ]] ||
+        die "$MAPA_HOME is on the system disk; the tools need about 1 GB, more during installation. Move the folder to the data disk (or set ALLOW_ROOT_DISK=yes)"
+    for m in micromamba mamba conda; do command -v $m > /dev/null 2>&1 && break; m=; done
+    [[ -n $m ]] || die "no conda, mamba or micromamba on PATH"
+    # package cache and temp next to the env, never in ~ or on /
+    export CONDA_PKGS_DIRS="$MAPA_HOME/envs/pkgs" TMPDIR="$MAPA_HOME/envs/tmp" XDG_CACHE_HOME="$MAPA_HOME/envs/tmp"
+    export MAMBA_ROOT_PREFIX="$MAPA_HOME/envs/mamba"; mkdir -p "$CONDA_PKGS_DIRS" "$TMPDIR"
+    if [[ $m == conda || $m == mamba ]]; then $m env create -p "$env" -f "$MAPA_HOME/envs/tools.yml"; else $m create -y -p "$env" -f "$MAPA_HOME/envs/tools.yml"; fi
+    rm -rf "${CONDA_PKGS_DIRS:?}" "${TMPDIR:?}"
+    "$env/bin/bcftools" --version | head -n 1; "$env/bin/parallel" --version | head -n 1; df -h / | tail -n 1 ;;
+
+images)
+    find_project; on_linux
+    # shellcheck disable=SC1091
+    source "$PIPE/lib/common.sh"
+    missing=0
+    for i in "$GATK_IMAGE" "$FASTP_IMAGE" "$BWAMEM2_IMAGE" "$SAMTOOLS_IMAGE"; do
+        if docker image inspect "$i" > /dev/null 2>&1; then echo "here     $i"; else echo "MISSING  $i"; missing=1; fi
+    done
+    dr=$(docker info -f '{{.DockerRootDir}}'); echo; echo "Docker stores images in $dr:"; df -h "$dr" | tail -n 1
+    if (( missing )); then
+        echo "The pipeline never downloads images by itself. Pull one at a time and look at the disk after each:"
+        for i in "$GATK_IMAGE" "$FASTP_IMAGE" "$BWAMEM2_IMAGE" "$SAMTOOLS_IMAGE"; do
+            docker image inspect "$i" > /dev/null 2>&1 || echo "  docker pull $i; df -h $dr"
+        done
+        echo "GATK needs roughly 6-7 GB unpacked (2.5 GB compressed), the others well under 1 GB each."
+    fi ;;
+
+preflight)  find_project; on_linux; exec bash "$PIPE/preflight.sh" ;;
+selftest)   on_linux; exec bash "$MAPA_HOME/tests/selftest.sh" "$@" ;;
+reads)      find_project; exec python3 "$PIPE/tools/find_reads.py" "$@" ;;
+manifest)   exec python3 "$PIPE/tools/manifest.py" "$@" ;;
+plan)       [[ " $* " == *" --fai "* ]] && export MAPA_PROJECT=${MAPA_PROJECT:-.} || find_project; exec python3 "$PIPE/tools/plan.py" "$@" ;;
+status)     find_project; exec python3 "$PIPE/tools/status.py" "$@" ;;
+
+run)
+    [[ $# -ge 1 ]] || die "usage: mapa run STEP [--callset NAME] [--pilot]"
+    step=$1; shift; find_project; opts "$@"; (( ${#REST[@]} == 0 )) || die "unknown option ${REST[0]}"
+    step_ok "$step"; on_linux; cd "$MAPA_PROJECT"
+    S="$PIPE/steps/$step.sh"; id=$(sid "$step")
+    if [[ $DRY == yes ]]; then bash "$S" todo > "TEMP/todo.$$"; echo "$(grep -c . "TEMP/todo.$$" || true) job(s) to do; the first ones:"; head -n 10 "TEMP/todo.$$"; rm -f "TEMP/todo.$$"; exit; fi
+    [[ -f state/preflight.ok ]] || die "run this first: mapa preflight"
+    bash "$S" gate                               # problems show up here, in your terminal
+    export MAPA_PILOT=$PILOT
+    if [[ $FG == yes ]]; then exec bash "$S" run; fi
+    out="logs/$id/run.$(date +%Y%m%d-%H%M%S).log"; mkdir -p "logs/$id"; rm -f "state/$id.failed"
+    pid=$(detach "$out" bash "$S" run)
+    confirm_started "$pid" "$out" "state/$id.running" ;;
+
+auto)
+    find_project; opts "$@"; on_linux; cd "$MAPA_PROJECT"
+    [[ -f state/preflight.ok ]] || die "run this first: mapa preflight"
+    [[ ! -s state/auto.running ]] || ! kill -0 "$(cut -d' ' -f1 state/auto.running)" 2>/dev/null || die "auto is already running"
+    if [[ $FG == yes ]]; then exec bash "$PIPE/auto.sh" ${REST[@]+"${REST[@]}"}; fi
+    out="logs/auto/run.$(date +%Y%m%d-%H%M%S).log"
+    pid=$(detach "$out" bash "$PIPE/auto.sh" ${REST[@]+"${REST[@]}"})
+    confirm_started "$pid" "$out" state/auto.running ;;
+
+check)
+    [[ $# -ge 1 ]] || die "usage: mapa check STEP"
+    step=$1; shift; find_project; opts "$@"; step_ok "$step"; on_linux
+    exec bash "$PIPE/steps/$step.sh" check ;;
+
+jobs)
+    [[ $# -ge 2 && $2 =~ ^[0-9]+$ ]] || die "usage: mapa jobs STEP N"
+    step=$1; n=$2; shift 2; find_project; opts "$@"; step_ok "$step"; f="$MAPA_PROJECT/logs/$(sid "$step")/parallel_jobs"
+    [[ -f $f ]] || die "$step has not been started"
+    echo "$n" > "$f"; echo "$step: $n jobs at a time from the next finished job on" ;;
+
+stop)
+    [[ $# -ge 1 ]] || die "usage: mapa stop STEP|auto"
+    step=$1; shift; find_project; opts "$@"; cd "$MAPA_PROJECT"
+    if [[ $step == auto ]]; then id=auto; else step_ok "$step"; id=$(sid "$step"); fi
+    [[ -s state/$id.running ]] || die "$id is not running"
+    pid=$(cut -d' ' -f1 "state/$id.running")
+    tree() { local c; for c in $(ps -eo pid=,ppid= | awk -v p="$1" '$2 == p { print $1 }'); do echo "$c"; tree "$c"; done; }
+    pids=" $pid $(tree "$pid" | tr '\n' ' ') "
+    kill -TERM "$pid" 2>/dev/null || true
+    echo "stopping $id (up to 40 s) ..."
+    alive() { [[ $(ps -o stat= -p "$1" 2>/dev/null) == [!Z]* ]]; }
+    for _ in $(seq 80); do alive "$pid" || break; sleep 0.5; done
+    # Container names end in _<pid of the job>_<random>: remove only leftovers of this very run.
+    docker ps --format '{{.Names}}' 2>/dev/null | while read -r c; do
+        p=${c%_*}; p=${p##*_}; [[ $c == mapa_* && $pids == *" $p "* ]] && { echo "killing container $c"; docker kill "$c" > /dev/null || true; }
+    done || true
+    if alive "$pid"; then die "$id (pid $pid) is still there"; fi
+    rm -f "state/$id.running"; [[ $step == auto ]] && again="mapa auto" || again="mapa run $step"
+    echo "stopped. Finished outputs are kept; $again continues with the rest" ;;
+
+log)
+    [[ $# -ge 1 ]] || die "usage: mapa log STEP"
+    step=$1; shift; find_project; opts "$@"; if [[ $step == auto ]]; then id=auto; else step_ok "$step"; id=$(sid "$step"); fi
+    cd "$MAPA_PROJECT/logs/$id" 2>/dev/null || die "no logs for $id yet"
+    f=$(ls -t run.*.log 2>/dev/null | head -n 1 || true); [[ -z $f ]] || { echo "== $PWD/$f"; tail -n 25 "$f"; }
+    f=$(ls -t failed.*.txt 2>/dev/null | head -n 1 || true); [[ -z $f || ! -s $f ]] || { echo; echo "== failed jobs, $PWD/$f"; tail -n 40 "$f"; }
+    f=$(ls -t peak_memory.*.txt 2>/dev/null | head -n 1 || true); [[ -z $f ]] || { echo; echo "== peak memory, $PWD/$f"; head -n 6 "$f"; } ;;
+
+callset)
+    [[ $# -eq 2 && -s $2 ]] || die "usage: mapa callset NAME SAMPLE_LIST"
+    [[ $1 =~ ^[A-Za-z0-9]+$ ]] || die "name: letters and digits only"
+    list=$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2"); find_project; cd "$MAPA_PROJECT"
+    dir="joint/$1"; mkdir -p "$dir"
+    grep -v '^[[:space:]]*\(#\|$\)' "$list" | awk '{ print $1 }' > "$dir/samples.new"
+    d=$(sort "$dir/samples.new" | uniq -d); [[ -z $d ]] || { rm "$dir/samples.new"; die "names twice in $2: $d"; }
+    if [[ -s $dir/samples.txt ]] && ! cmp -s "$dir/samples.txt" "$dir/samples.new" && [[ -d $dir/DBI ]]; then
+        rm "$dir/samples.new"; die "call set $1 already has databases for other samples. Use a new name; the GVCFs are shared, nothing is called twice"
+    fi
+    mv -f "$dir/samples.new" "$dir/samples.txt"; echo "call set $1: $(grep -c . "$dir/samples.txt") samples. Next: mapa run import --callset $1" ;;
+
+plot)
+    find_project; on_linux; keep=(); set_kv=
+    while (( $# )); do
+        case "$1" in
+            --callset) export CALLSET=$2; shift 2 ;;
+            --set) case "$2" in QD_MIN=*|MQ_MIN=*|FS_MAX=*|SOR_MAX=*|QUAL_MIN=*|MQRS_MIN=*) keep+=(--set "$2") ;; *) set_kv+=" $2" ;; esac; shift 2 ;;
+            *) die "unknown option $1" ;;
+        esac
+    done
+    only_callset; export MAPA_SET="${MAPA_SET:-}$set_kv"; cd "$MAPA_PROJECT"
+    # A different EVERY_NTH needs its own extraction first (EVERY_NTH=1: all SNPs).
+    [[ -z $(bash "$PIPE/steps/sitestats.sh" todo) ]] || { bash "$PIPE/steps/sitestats.sh" gate; bash "$PIPE/steps/sitestats.sh" run; }
+    [[ -s joint/$CALLSET/filter_params.env ]] && keep=(--params "joint/$CALLSET/filter_params.env" ${keep[@]+"${keep[@]}"})
+    exec bash "$PIPE/steps/sitestats.sh" plot --out "joint/$CALLSET/stats/try" ${keep[@]+"${keep[@]}"} ;;
+
+thresholds)
+    find_project; opts "$@"; only_callset; cd "$MAPA_PROJECT"; f="joint/$CALLSET/filter_params.env"
+    [[ -s joint/$CALLSET/stats/filter_metrics.txt ]] || die "look at the distributions first: mapa run sitestats --callset $CALLSET"
+    (( ${#REST[@]} )) || { if [[ -s $f ]]; then cat "$f"; else echo "no thresholds chosen yet for $CALLSET"; fi; exit; }
+    new="TEMP/filter_params.$$"; if [[ -s $f ]]; then grep '^[A-Z]' "$f" > "$new"; else : > "$new"; fi
+    for kv in "${REST[@]}"; do
+        [[ $kv =~ ^(QD_MIN|MQ_MIN|FS_MAX|SOR_MAX|QUAL_MIN|MQRS_MIN)=-?[0-9]+([.][0-9]+)?$ ]] || die "'$kv': use QD_MIN MQ_MIN FS_MAX SOR_MAX QUAL_MIN MQRS_MIN with a number"
+        grep -v "^${kv%%=*}=" "$new" > "$new.2" || true; echo "$kv" >> "$new.2"; mv "$new.2" "$new"
+    done
+    for k in QD_MIN MQ_MIN FS_MAX SOR_MAX QUAL_MIN MQRS_MIN; do grep -q "^$k=" "$new" || die "$k is not set yet: give all six the first time"; done
+    [[ ! -s $f ]] || { mkdir -p "joint/$CALLSET/final/previous"; cp "$f" "joint/$CALLSET/final/previous/filter_params.$(date +%Y%m%d-%H%M%S).env"; }
+    { echo "# Hard-filter thresholds for call set $CALLSET, chosen by a person ($(id -un)) on $(date '+%F %H:%M')"; sort "$new"; } > "$f"; rm -f "$new"
+    cat "$f"; echo "Next: mapa run filter --callset $CALLSET" ;;
+
+*) die "unknown command '$cmd' (mapa help)" ;;
+esac

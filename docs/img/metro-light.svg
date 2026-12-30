@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 815" width="1400" height="815" role="img" aria-label="Metro map of the mapa pipeline, from FASTQ and FASTA to a filtered VCF">
+<rect width="1400" height="815" rx="18" fill="#FFFFFF"/>
+<rect x="20" y="20" width="1360" height="375" rx="16" fill="none" stroke="#A6A6A6" stroke-width="1.5" stroke-dasharray="7 6"/>
+<text x="40" y="51" font-family="Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#111111">1  Every sample<tspan font-weight="400" font-size="17" fill="#595959" dx="12">once; the GVCFs are reused by every joint call</tspan></text>
+<rect x="20" y="445" width="1360" height="290" rx="16" fill="none" stroke="#A6A6A6" stroke-width="1.5" stroke-dasharray="7 6"/>
+<text x="72" y="476" font-family="Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#111111">2  Every joint call<tspan font-weight="400" font-size="17" fill="#595959" dx="12">all samples, or any subset you name</tspan></text>
+<polyline points="90,135 410,135 510,223" fill="none" stroke="#E07B28" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="90,235 510,235" fill="none" stroke="#0A6E6A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="310,235 400,325 760,325 850,235" fill="none" stroke="#0A6E6A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="510,235 1330,235 1348,253 1348,402 1330,420 70,420 52,438 52,585 70,603 450,603" fill="none" stroke="#2E6DB4" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="70,603 450,603" fill="none" stroke="#8E5BB5" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="450,589 506,543 744,543 800,589" fill="none" stroke="#C99A0C" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="450,617 506,663 744,663 800,617" fill="none" stroke="#C99A0C" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="800,603 1290,603" fill="none" stroke="#8E5BB5" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M64,100 h46 l16,16 v54 h-62 z" fill="#FFFFFF" stroke="#111111" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="95" y="143" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#E07B28" text-anchor="middle">FASTQ</text>
+<circle cx="280" cy="135" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="280" y="93" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">trim</text>
+<text x="280" y="113" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">fastp</text>
+<path d="M64,200 h46 l16,16 v54 h-62 z" fill="#FFFFFF" stroke="#111111" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="95" y="243" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#0A6E6A" text-anchor="middle">FASTA</text>
+<text x="95" y="293" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">reference</text>
+<circle cx="280" cy="235" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="280" y="193" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">index</text>
+<text x="280" y="213" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">bwa-mem2, GATK</text>
+<circle cx="625" cy="325" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="625" y="361" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">ranges</text>
+<text x="625" y="381" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">genome chunks</text>
+<rect x="494" y="197.0" width="32" height="64" rx="16" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="510" y="285.0" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">align</text>
+<text x="510" y="305.0" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">bwa-mem2</text>
+<circle cx="680" cy="235" r="19" fill="#E5484D" stroke="#FFFFFF" stroke-width="4"/>
+<text x="680" y="242" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#FFFFFF" text-anchor="middle">★</text>
+<text x="680" y="186" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#E5484D" text-anchor="middle">BAM check</text>
+<text x="680" y="206" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">only if flagged</text>
+<rect x="834" y="207.0" width="32" height="56" rx="16" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="850" y="177.0" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">hc</text>
+<text x="850" y="197.0" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">HaplotypeCaller</text>
+<circle cx="1040" cy="235" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="1040" y="193" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">reblock</text>
+<text x="1040" y="213" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">ReblockGVCF</text>
+<path d="M1184,200 h46 l16,16 v54 h-62 z" fill="#FFFFFF" stroke="#111111" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="1215" y="243" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#2E6DB4" text-anchor="middle">GVCF</text>
+<text x="1215" y="293" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">one per sample + chunk</text>
+<circle cx="225" cy="603" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="225" y="561" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">import</text>
+<text x="225" y="581" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">GenomicsDBImport</text>
+<rect x="434" y="571.0" width="32" height="64" rx="16" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="464" y="541.0" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="end">genotype</text>
+<text x="464" y="561.0" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="end">GenotypeGVCFs</text>
+<circle cx="625" cy="543" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="625" y="501" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">sampleqc</text>
+<text x="625" y="521" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">mixed or contaminated?</text>
+<circle cx="625" cy="663" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="625" y="699" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">sitestats</text>
+<text x="625" y="719" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">plots of the filter metrics</text>
+<circle cx="800" cy="603" r="22" fill="#E5484D" stroke="#FFFFFF" stroke-width="4"/>
+<text x="800" y="610" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#FFFFFF" text-anchor="middle">★</text>
+<text x="800" y="551" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#E5484D" text-anchor="start">thresholds</text>
+<text x="800" y="571" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="start">you choose the cuts</text>
+<circle cx="1020" cy="603" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="1020" y="561" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">filter</text>
+<text x="1020" y="581" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">bcftools</text>
+<circle cx="1155" cy="603" r="12" fill="#FFFFFF" stroke="#111111" stroke-width="3.5"/>
+<text x="1155" y="561" font-family="Menlo, Consolas, 'Courier New', monospace" font-size="18" font-weight="700" fill="#111111" text-anchor="middle">finalqc</text>
+<text x="1155" y="581" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">PCA, Ts/Tv</text>
+<path d="M1259,568 h46 l16,16 v54 h-62 z" fill="#FFFFFF" stroke="#111111" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="1290" y="611" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#8E5BB5" text-anchor="middle">VCF</text>
+<text x="1290" y="661" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#595959" text-anchor="middle">final, .csi index</text>
+<polyline points="40,775 84,775" fill="none" stroke="#E07B28" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="102" y="781" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#111111" text-anchor="start">reads</text>
+<polyline points="185,775 229,775" fill="none" stroke="#0A6E6A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="247" y="781" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#111111" text-anchor="start">reference</text>
+<polyline points="360,775 404,775" fill="none" stroke="#2E6DB4" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="422" y="781" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#111111" text-anchor="start">samples</text>
+<polyline points="525,775 569,775" fill="none" stroke="#8E5BB5" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="587" y="781" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#111111" text-anchor="start">joint call</text>
+<polyline points="700,775 744,775" fill="none" stroke="#C99A0C" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="762" y="781" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#111111" text-anchor="start">quality control</text>
+<circle cx="943" cy="775" r="15" fill="#E5484D" stroke="#FFFFFF" stroke-width="4"/>
+<text x="943" y="782" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#FFFFFF" text-anchor="middle">★</text>
+<text x="969" y="781" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#111111" text-anchor="start">mapa auto stops here: a person decides</text>
+</svg>

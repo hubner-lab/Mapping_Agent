@@ -1,0 +1,26 @@
+# This machine only
+.active_project
+envs/*
+!envs/tools.yml
+.claude/settings.local.json
+.claude/agent-memory/
+__pycache__/
+.DS_Store
+
+# Project data never belongs in this repository
+project.env
+plan.env
+samples.txt
+reads.tsv
+*.fq
+*.fq.gz
+*.fastq
+*.fastq.gz
+*.fa
+*.fasta
+*.bam
+*.vcf
+*.vcf.gz
+
+# Private history of the first project: unpublished results and server details
+docs/LESSONS_LEARNED_Lupinus.md

@@ -1,0 +1,9 @@
+# Host tools of the pipeline (mapa setup-env). One env, pinned where results depend on the version.
+channels: [conda-forge, bioconda]
+dependencies:
+  - python=3.12
+  - numpy
+  - matplotlib-base
+  - bcftools=1.21
+  - htslib=1.21
+  - parallel
