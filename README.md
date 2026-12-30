@@ -14,7 +14,7 @@ fastp · bwa-mem2 · GATK 4.7 · bcftools, with an optional Claude agent that ru
 
 New to variant calling? Read the [beginner's guide](docs/GUIDE.md): every file, step and plot in plain words.
 
-## You need
+## You need:
 
 - A **Linux** server with **Docker**, **conda** (or mamba, micromamba), Python 3.8+ and bash 4.4+
 - **Paired FASTQ** files (`_1/_2` or `_R1/_R2`) and a **reference FASTA**
