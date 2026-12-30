@@ -155,3 +155,7 @@ mapa          the command          docs/      guide, agent, metro map
 pipeline/     steps and tools      tests/     selftest with a known truth
 config/       settings, examples   .claude/   agent, skills, hooks
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+## License
+
+[MIT](LICENSE). The tools it runs (GATK, fastp, bwa-mem2, samtools, bcftools) have their own licenses.
